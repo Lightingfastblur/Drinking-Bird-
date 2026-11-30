@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drinking Bird Climate Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: lab bench instrument. 3D bench on the left (top on phones), control and readout column on the right. */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --ink:#16202a; --muted:#5b6876; --line:#d5dbe2;
+  --accent:#0d6e8a; --run:#1e8a4c; --slow:#a86a12; --stop:#c0392b;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f151b; --surface:#18212a; --ink:#e6edf3; --muted:#93a1ae; --line:#2a3642;
+    --accent:#4fb8d6; --run:#4cc38a; --slow:#e0a84a; --stop:#ef6f61; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f151b; --surface:#18212a; --ink:#e6edf3; --muted:#93a1ae; --line:#2a3642;
+  --accent:#4fb8d6; --run:#4cc38a; --slow:#e0a84a; --stop:#ef6f61; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+h1,h2{font-family:var(--display);font-weight:600;letter-spacing:.02em;margin:0;text-wrap:balance}
+h1{font-size:30px;line-height:1.05}
+h2{font-size:19px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:16px;display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+header p{color:var(--muted);max-width:60ch}
+.grid{display:grid;gap:16px}
+@media (min-width:900px){
+  .grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}
+  .stage{position:sticky;top:16px}
+}
+.stage{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#9fb6c8;height:58vh;min-height:340px;max-height:720px}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
+.pill{font-family:var(--display);font-size:16px;letter-spacing:.08em;text-transform:uppercase;padding:3px 12px 4px;border-radius:999px;color:#fff;background:var(--run)}
+.pill[data-s="slow"]{background:var(--slow)} .pill[data-s="stop"]{background:var(--stop)}
+.hudbox{background:rgba(12,18,24,.66);color:#f2f5f8;border-radius:8px;padding:8px 12px;font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums;backdrop-filter:blur(4px)}
+.hudbox b{font-family:var(--display);font-size:26px;font-weight:600;letter-spacing:.02em;display:block;line-height:1.05}
+.stagebar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.stagebar .hint{color:#f2f5f8;font-size:12px;background:rgba(12,18,24,.55);padding:3px 8px;border-radius:6px}
+.seg{display:inline-flex;background:rgba(12,18,24,.66);border-radius:8px;padding:3px;gap:2px}
+.seg button{all:unset;cursor:pointer;font-family:var(--mono);font-size:12px;color:#dfe6ec;padding:5px 9px;border-radius:6px}
+.seg button[aria-pressed="true"]{background:#f2f5f8;color:#16202a}
+.seg button:focus-visible,.chip:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.col{display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;color:var(--ink);display:inline-flex;gap:6px;align-items:center}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:500}
+.chip .x{font-family:var(--mono);opacity:.7;padding:0 2px}
+.chips.small .chip{font-family:var(--mono);font-size:12px;padding:3px 10px}
+.slider{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
+.slider label{font-weight:500}
+.slider output{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px}
+.slider input{grid-column:1/-1;width:100%;accent-color:var(--accent);height:28px;margin:0}
+.story{border-left:4px solid var(--accent);padding-left:12px;display:grid;gap:8px;max-width:65ch}
+.story .place{color:var(--muted)}
+.story .note{font-style:italic;color:var(--muted)}
+.readouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.ro{background:var(--surface);padding:8px 10px;display:grid;gap:0}
+.ro span{font-size:12px;color:var(--muted)}
+.ro b{font-family:var(--mono);font-weight:500;font-size:16px;font-variant-numeric:tabular-nums}
+.ro small{font-size:11px;color:var(--muted);font-family:var(--mono)}
+.bar{height:8px;background:var(--line);border-radius:4px;position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--run);border-radius:4px}
+.bar[data-s="stop"] i{background:var(--stop)}
+.barrow{display:grid;gap:4px;font-size:13px}
+.barrow div:first-child{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.barrow .need{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+#chart{width:100%;height:190px;display:block}
+.cap{font-size:13px;color:var(--muted);max-width:65ch}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+input[type=text],textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-width:0}
+input[type=text]{flex:1 1 150px}
+textarea{width:100%;min-height:96px;resize:vertical}
+.btn{all:unset;cursor:pointer;background:var(--accent);color:var(--surface);font-weight:500;padding:7px 14px;border-radius:6px;font-size:14px}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+#copyout{font-family:var(--mono);font-size:11px;min-height:120px;white-space:pre}
+details summary{cursor:pointer;font-family:var(--display);font-size:19px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+details ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px;max-width:65ch}
+.msg{font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Drinking Bird Climate Lab</h1>
+    <p>Pick a place or set the air yourself. The bird, the numbers and the explanation all follow the same model as Part B of the report.</p>
+  </header>
+
+  <div class="grid">
+    <div class="stage" id="stage">
+      <canvas id="gl" aria-label="3D drinking bird that dips at the rate the model predicts"></canvas>
+      <div class="hud">
+        <span class="pill" id="pill">Running</span>
+        <div class="hudbox"><b id="hudDips">0</b><span id="hudSub">dips per day</span></div>
+        <div class="hudbox" id="hudClock">0 dips watched</div>
+      </div>
+      <div class="stagebar">
+        <span class="hint">Drag to rotate, pinch or scroll to zoom</span>
+        <div class="seg" role="group" aria-label="Playback speed">
+          <button id="btnPause" aria-pressed="false">Pause</button>
+          <button data-speed="1" aria-pressed="false">1×</button>
+          <button data-speed="10" aria-pressed="false">10×</button>
+          <button data-speed="60" aria-pressed="false">60×</button>
+          <button data-speed="auto" aria-pressed="true">Auto</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <section class="card" aria-labelledby="h-place">
+        <h2 id="h-place">Location</h2>
+        <div class="chips" id="places"></div>
+        <div class="chips small" id="seasons"></div>
+        <div class="slider"><label for="sT">Air temperature</label><output id="oT"></output>
+          <input type="range" id="sT" min="-5" max="45" step="0.5"></div>
+        <div class="slider"><label for="sRH">Relative humidity</label><output id="oRH"></output>
+          <input type="range" id="sRH" min="5" max="100" step="1"></div>
+        <div class="slider"><label for="sZ">Elevation</label><output id="oZ"></output>
+          <input type="range" id="sZ" min="0" max="3000" step="10"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-story">
+        <h2 id="h-story">What is happening here</h2>
+        <div class="story"><p class="place" id="storyPlace"></p><p id="storyNow"></p><p id="storyLaw"></p><p class="note" id="storyNote" hidden></p></div>
+        <div class="barrow">
+          <div><span>Pressure pushing the liquid up</span><span id="dpTxt" style="font-family:var(--mono)"></span></div>
+          <div class="bar" id="dpBar" style="overflow:visible"><i id="dpFill"></i><em class="need" id="dpNeed"></em></div>
+          <div class="msg">The black tick is the 1.30 kPa needed to lift the liquid 10 cm and tip the bird.</div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-num">
+        <h2 id="h-num">Model readouts</h2>
+        <div class="readouts" id="readouts"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-chart">
+        <h2 id="h-chart">Dips per day against humidity</h2>
+        <canvas id="chart"></canvas>
+        <p class="cap" id="chartCap"></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-own">
+        <h2 id="h-own">Your own places and notes</h2>
+        <p class="cap">Set the sliders to your own conditions, such as NOAA monthly values or a room you measured, then save them as a place. Saved places and notes stay in this browser on this device only.</p>
+        <form class="row" id="ownForm">
+          <input type="text" id="ownName" placeholder="Place name" maxlength="40" aria-label="Place name">
+          <input type="text" id="ownNote" placeholder="Note or data source (optional)" maxlength="200" aria-label="Note or data source">
+          <button class="btn" type="submit">Save current conditions</button>
+        </form>
+        <p class="msg" id="ownMsg" hidden></p>
+        <label for="teamNotes" style="font-weight:500">Team notes</label>
+        <textarea id="teamNotes" placeholder="Observations, numbers to cite, things to check with the instructor"></textarea>
+        <div class="row">
+          <button class="btn ghost" type="button" id="btnCopy">Copy results table for all places</button>
+        </div>
+        <textarea id="copyout" readonly hidden aria-label="Results table"></textarea>
+      </section>
+
+      <details class="card">
+        <summary>Model, assumptions and sources</summary>
+        <ul>
+          <li>Wet-bulb temperature comes from the psychrometric energy balance at the barometric pressure for the chosen elevation.</li>
+          <li>The body runs 0.27 and the head 0.56 of the wet-bulb depression below air temperature. Both fractions are fitted to Lorenz (2006): 24 °C air, 21.3 °C body, 18.4 °C head.</li>
+          <li>Each bulb holds saturated CH₂Cl₂ vapor. Pressure comes from the Antoine equation with NIST WebBook constants (A 4.53691, B 1327.016, C −20.474, bar and K).</li>
+          <li>The bird stalls when the pressure difference is below ρgh for a 10 cm column (1.30 kPa), or when the felt would freeze.</li>
+          <li>Evaporation is ṁ = h<sub>m</sub>A(ρ<sub>v,s</sub> − ρ<sub>v,∞</sub>), calibrated to Lorenz's 0.9 g/h. Period is 22 J of evaporative heat per cycle divided by ṁh<sub>fg</sub>. At Lorenz's conditions that gives about 36 s against his measured 40 s.</li>
+          <li>Work per cycle is 2.34 mJ from Ng and Ng (1993). Entropy generated is Q<sub>L</sub>/T<sub>L</sub> − Q<sub>H</sub>/T<sub>H</sub>.</li>
+          <li>The bird sits in shade in still air. Wind and sunlight are ignored.</li>
+          <li>City values are approximate typical conditions, included so the page opens with something to explore. Replace them with NOAA data before citing any number in the report.</li>
+          <li>On screen, the swing after each drink plays in real time. Only the slow rise of the liquid is sped up.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+"use strict";
+/* ---------- thermodynamic model ---------- */
+const es = Tc => 610.94*Math.exp(17.625*Tc/(Tc+243.04));           // water saturation pressure, Pa
+const pAtm = z => 101325*Math.pow(1-2.25577e-5*z,5.25588);          // Pa
+const psatDCM = Tk => 1e5*Math.pow(10,4.53691-1327.016/(Tk-20.474)); // Pa
+function wetBulb(T,RH,P){
+  const pv=RH/100*es(T), W=0.621945*pv/(P-pv);
+  let lo=-45, hi=T;
+  for(let i=0;i<50;i++){
+    const m=(lo+hi)/2, Ws=0.621945*es(m)/(P-es(m));
+    const Wc=((2501-2.326*m)*Ws-1.006*(T-m))/(2501+1.86*T-4.186*m);
+    if(Wc>W) hi=m; else lo=m;
+  }
+  return (lo+hi)/2;
+}
+const F_H=0.27, F_L=0.56, Q_L=22, W_NET=2.34e-3, DP_REQ=1326*9.81*0.10;
+function rawEvap(T,RH,P,TL){ // kg/s per unit h_m*A, with 1/P diffusion scaling
+  const rs=es(TL)/(461.5*(TL+273.15)), ra=RH/100*es(T)/(461.5*(T+273.15));
+  return Math.max(0,rs-ra)*(101325/P);
+}
+const HMA=(function(){ const T=24,RH=31,P=pAtm(700),D=T-wetBulb(T,RH,P); return (0.9e-3/3600)/rawEvap(T,RH,P,T-F_L*D); })();
+function model(T,RH,z){
+  const P=pAtm(z), Twb=wetBulb(T,RH,P), D=Math.max(0,T-Twb);
+  const TH=T-F_H*D, TL=T-F_L*D, THk=TH+273.15, TLk=TL+273.15;
+  const dP=psatDCM(THk)-psatDCM(TLk);
+  const mdot=HMA*rawEvap(T,RH,P,TL);            // kg/s
+  const hfg=(2501-2.36*TL)*1000;
+  const frozen=TL<=0, stalled=frozen||dP<DP_REQ||mdot<=0;
+  const tau=stalled?Infinity:Q_L/(mdot*hfg);
+  const carnot=1-TLk/THk, QH=Q_L+W_NET, wmax=carnot*QH;
+  return {P,Twb,D,TH,TL,dP,mdot,gph:mdot*3.6e6,tau,perDay:stalled?0:86400/tau,frozen,stalled,
+    carnot,etaTh:W_NET/QH,etaII:stalled||wmax<=0?0:Math.min(1,W_NET/wmax),
+    sgen:stalled?0:Q_L/TLk-QH/THk, status:frozen?"Frozen":stalled?"Stalled":tau>120?"Slow":"Running"};
+}
+
+/* ---------- places ---------- */
+const PLACES=[
+ {id:"bburg",name:"Blacksburg, VA",z:634,ground:"#7a6248",seasons:{Jan:[0,60],Apr:[11,48],Jul:[22,60],Oct:[12,55]},
+  blurb:"Home campus at about 634 m. Conditions are moderate in every season, with humid summers and winters near freezing."},
+ {id:"phx",name:"Phoenix, AZ",z:331,ground:"#b48d62",seasons:{Jan:[13,32],Apr:[22,16],Jul:[35,20],Oct:[24,22]},
+  blurb:"Sonoran Desert. Humidity is very low for most of the year, which gives the largest wet-bulb depression of the five cities."},
+ {id:"mia",name:"Miami, FL",z:2,ground:"#8f8a7c",seasons:{Jan:[20,59],Apr:[24,55],Jul:[29,63],Oct:[26,64]},
+  blurb:"Warm all year at sea level. The air already carries a lot of water vapor, so water leaves the felt slowly."},
+ {id:"sea",name:"Seattle, WA",z:130,ground:"#5f605c",seasons:{Jan:[6,74],Apr:[10,57],Jul:[19,49],Oct:[12,68]},
+  blurb:"Cool and damp, most of all in winter. Cold air holds little vapor, so even moderate humidity leaves a small driving temperature difference."},
+ {id:"den",name:"Denver, CO",z:1609,ground:"#8a6a55",seasons:{Jan:[-1,45],Apr:[9,35],Jul:[23,34],Oct:[11,34]},
+  blurb:"Dry air at 1,609 m. Lower air pressure helps evaporation, but winter temperatures can freeze the wet felt."},
+ {id:"lorenz",name:"Lorenz lab test",z:700,ground:"#6b5a48",fixed:[24,31],
+  blurb:"The published test case from Lorenz (2006): 24 °C, 31% humidity, 700 m. The model is calibrated at this point."}
+];
+const store={custom:[],notes:""};
+try{ const s=JSON.parse(localStorage.getItem("dbcl.v1")||"null"); if(s){store.custom=Array.isArray(s.custom)?s.custom:[];store.notes=s.notes||"";} }catch(e){}
+const save=()=>{ try{localStorage.setItem("dbcl.v1",JSON.stringify(store));return true;}catch(e){return false;} };
+
+const $=id=>document.getElementById(id);
+const st={placeId:"bburg",season:"Jul",T:22,RH:60,z:634,note:"",speed:"auto",paused:matchMedia("(prefers-reduced-motion: reduce)").matches};
+let M=model(st.T,st.RH,st.z);
+
+/* ---------- UI ---------- */
+function allPlaces(){ return PLACES.concat(store.custom.map((c,i)=>({id:"c"+i,name:c.name,z:c.z,fixed:[c.T,c.RH],ground:"#7a6248",blurb:"A place your team saved.",note:c.note,custom:i}))); }
+function renderPlaces(){
+  const box=$("places"); box.textContent="";
+  allPlaces().forEach(p=>{
+    const b=document.createElement("button"); b.className="chip"; b.type="button";
+    b.setAttribute("aria-pressed",String(p.id===st.placeId)); b.append(p.name);
+    b.onclick=()=>selectPlace(p.id);
+    if(p.custom!==undefined){
+      const x=document.createElement("span"); x.className="x"; x.textContent="×"; x.title="Remove "+p.name; x.setAttribute("role","button"); x.setAttribute("aria-label","Remove "+p.name);
+      x.onclick=ev=>{ev.stopPropagation(); store.custom.splice(p.custom,1); save(); if(st.placeId===p.id) st.placeId=""; else if(st.placeId[0]==="c") st.placeId=""; renderPlaces(); renderSeasons(); refresh();};
+      b.append(x);
+    }
+    box.append(b);
+  });
+}
+function renderSeasons(){
+  const box=$("seasons"); box.textContent="";
+  const p=allPlaces().find(p=>p.id===st.placeId);
+  if(!p||!p.seasons) return;
+  Object.keys(p.seasons).forEach(k=>{
+    const b=document.createElement("button"); b.className="chip"; b.type="button"; b.textContent=k;
+    b.setAttribute("aria-pressed",String(k===st.season));
+    b.onclick=()=>{st.season=k; [st.T,st.RH]=p.seasons[k]; syncSliders(); renderSeasons(); refresh();};
+    box.append(b);
+  });
+}
+function selectPlace(id){
+  const p=allPlaces().find(p=>p.id===id); if(!p) return;
+  st.placeId=id; st.z=p.z; st.note=p.note||"";
+  if(p.seasons){ if(!p.seasons[st.season]) st.season="Jul"; [st.T,st.RH]=p.seasons[st.season]; } else { [st.T,st.RH]=p.fixed; }
+  syncSliders(); renderPlaces(); renderSeasons(); refresh(); setGround(p.ground);
+}
+function syncSliders(){ $("sT").value=st.T; $("sRH").value=st.RH; $("sZ").value=st.z; }
+["sT","sRH","sZ"].forEach(id=>$(id).addEventListener("input",()=>{
+  st.T=+$("sT").value; st.RH=+$("sRH").value; st.z=+$("sZ").value; st.season="";
+  renderSeasons(); refresh();
+}));
+const f1=x=>x.toFixed(1), f2=x=>x.toFixed(2);
+function fmtTau(t){ if(!isFinite(t)) return "no cycle"; if(t<120) return f1(t)+" s"; if(t<7200) return f1(t/60)+" min"; return f1(t/3600)+" h"; }
+function refresh(){
+  M=model(st.T,st.RH,st.z);
+  $("oT").textContent=f1(st.T)+" °C  ("+Math.round(st.T*9/5+32)+" °F)";
+  $("oRH").textContent=st.RH+" %";
+  $("oZ").textContent=st.z+" m  ("+Math.round(M.P/100)/10+" kPa)";
+  const pill=$("pill"); pill.textContent=M.status; pill.dataset.s=M.stalled?"stop":M.status==="Slow"?"slow":"run";
+  $("hudDips").textContent=Math.round(M.perDay).toLocaleString("en-US");
+  $("hudSub").textContent=M.stalled?"dips per day":"dips per day, one every "+fmtTau(M.tau);
+  // readouts
+  const R=[
+   ["Wet-bulb temperature",f1(M.Twb)+" °C","lowest the felt can reach"],
+   ["Wet-bulb depression",f1(M.D)+" K","T air − T wet bulb"],
+   ["Body, T_H",f1(M.TH)+" °C",f2(M.TH+273.15)+" K"],
+   ["Head, T_L",f1(M.TL)+" °C",f2(M.TL+273.15)+" K"],
+   ["Pressure difference",f2(M.dP/1000)+" kPa","needs 1.30 kPa"],
+   ["Water evaporated",f2(M.gph)+" g/h",f1(M.gph*24)+" g per day"],
+   ["Time per dip",fmtTau(M.tau),"Q_L / (ṁ h_fg)"],
+   ["Dips per day",Math.round(M.perDay).toLocaleString("en-US"),"86,400 s / period"],
+   ["Carnot limit",f2(M.carnot*100)+" %","1 − T_L / T_H"],
+   ["Thermal efficiency",M.stalled?"0":(M.etaTh*100).toFixed(3)+" %","W_net / Q_H"],
+   ["Second-law efficiency",M.stalled?"0":f1(M.etaII*100)+" %","W_net / W_max"],
+   ["Entropy generated",M.stalled?"none":f2(M.sgen*1000)+" mJ/K","per cycle"]
+  ];
+  const ro=$("readouts"); ro.textContent="";
+  R.forEach(r=>{ const d=document.createElement("div"); d.className="ro"; d.innerHTML="<span></span><b></b><small></small>"; d.children[0].textContent=r[0]; d.children[1].textContent=r[1]; d.children[2].textContent=r[2]; ro.append(d); });
+  // pressure bar
+  const scale=8000; $("dpFill").style.width=Math.min(100,Math.max(0,M.dP/scale*100))+"%"; $("dpNeed").style.left=(DP_REQ/scale*100)+"%";
+  $("dpBar").dataset.s=M.dP<DP_REQ?"stop":"run"; $("dpTxt").textContent=f2(M.dP/1000)+" kPa available";
+  story(); drawChart(); applyClimateLook();
+}
+function story(){
+  const p=allPlaces().find(p=>p.id===st.placeId);
+  $("storyPlace").textContent=p?p.name+(st.season?", "+st.season:"")+". "+p.blurb:"Custom conditions set with the sliders.";
+  const n=$("storyNote"); n.hidden=!(p&&p.note); if(p&&p.note) n.textContent="Your note: "+p.note;
+  let now,law;
+  const dT=f1(M.TH-M.TL), kpa=f2(M.dP/1000);
+  if(M.frozen){
+    now="The wet felt would cool to "+f1(M.TL)+" °C, so the water on the head freezes. Ice does not wick up from the glass and the beak cannot rewet, so the bird stops.";
+    law="There may still be a temperature difference, but the engine has lost its way to reject heat by evaporating liquid water.";
+  }else if(M.stalled){
+    now="The air is close to saturated. The wet-bulb temperature is only "+f1(M.D)+" K below the air, so the head ends up just "+dT+" K colder than the body. That gives "+kpa+" kPa of vapor pressure difference, less than the 1.30 kPa needed. The liquid climbs part of the way up the tube and stays there.";
+    law="This is the Kelvin–Planck statement in action. As humidity approaches 100% the head and body become one reservoir at one temperature, and no engine can produce work from a single reservoir. A bird that kept dipping here would be a perpetual-motion machine of the second kind.";
+  }else{
+    const pace=M.D>=10?"Dry air pulls water off the felt quickly":M.D>=5?"Water evaporates from the felt at a moderate rate":"Humid air lets water leave the felt only slowly";
+    now=pace+", about "+f2(M.gph)+" g each hour. Evaporation holds the head "+dT+" K colder than the body. The CH₂Cl₂ vapor in the warm body is then at "+kpa+" kPa higher pressure than in the head, which pushes liquid up the tube. After about "+fmtTau(M.tau)+" the bird is top-heavy and tips, the liquid drains back, and the cycle repeats.";
+    law="Each cycle takes in about 22 J of heat from the air and turns 2.34 mJ into lifting work. A reversible engine between "+f1(M.TH)+" °C and "+f1(M.TL)+" °C could reach "+f2(M.carnot*100)+"%, so the bird gets "+f1(M.etaII*100)+"% of the possible work. The rest is lost to irreversibilities and shows up as "+f2(M.sgen*1000)+" mJ/K of entropy generated per cycle.";
+  }
+  $("storyNow").textContent=now; $("storyLaw").textContent=law;
+}
+
+/* ---------- chart ---------- */
+function drawChart(){
+  const c=$("chart"), dpr=Math.min(2,window.devicePixelRatio||1), w=c.clientWidth, h=c.clientHeight; if(!w) return;
+  c.width=w*dpr; c.height=h*dpr; const g=c.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  const cs=getComputedStyle(document.documentElement), col=n=>cs.getPropertyValue(n).trim();
+  const L=46,Rr=12,T=12,B=26, pw=w-L-Rr, ph=h-T-B;
+  const pts=[]; let ymax=0, stallRH=null;
+  for(let rh=5;rh<=100;rh+=1){ const m=model(st.T,rh,st.z); pts.push([rh,m.perDay]); ymax=Math.max(ymax,m.perDay); if(stallRH===null&&m.stalled) stallRH=rh; }
+  if(pts.every(p=>p[1]===0)) stallRH=5;
+  const step=Math.pow(10,Math.floor(Math.log10(Math.max(ymax,10)))), top=Math.max(step,Math.ceil(ymax/step)*step);
+  const X=rh=>L+(rh/100)*pw, Y=v=>T+ph-(v/top)*ph;
+  g.font="11px 'IBM Plex Mono',monospace"; g.fillStyle=col("--muted"); g.strokeStyle=col("--line"); g.lineWidth=1;
+  g.textAlign="right"; g.textBaseline="middle";
+  for(let i=0;i<=2;i++){ const v=top*i/2; g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(L+pw,Y(v)); g.stroke(); g.fillText(Math.round(v).toLocaleString("en-US"),L-6,Y(v)); }
+  g.textAlign="center"; g.textBaseline="top";
+  [0,25,50,75,100].forEach(v=>g.fillText(v+"%",X(v),T+ph+7));
+  g.beginPath(); pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));
+  g.strokeStyle=col("--accent"); g.lineWidth=2; g.stroke();
+  g.lineTo(X(100),Y(0)); g.lineTo(X(5),Y(0)); g.closePath(); g.globalAlpha=.14; g.fillStyle=col("--accent"); g.fill(); g.globalAlpha=1;
+  if(stallRH!==null&&stallRH>5){ g.strokeStyle=col("--stop"); g.setLineDash([4,3]); g.beginPath(); g.moveTo(X(stallRH),T); g.lineTo(X(stallRH),T+ph); g.stroke(); g.setLineDash([]);
+    g.fillStyle=col("--stop"); g.textAlign=stallRH>70?"right":"left"; g.textBaseline="top"; g.fillText("stalls at "+stallRH+"%",X(stallRH)+(stallRH>70?-5:5),T+2); }
+  g.fillStyle=col("--ink"); g.beginPath(); g.arc(X(st.RH),Y(M.perDay),5,0,7); g.fill();
+  g.strokeStyle=col("--surface"); g.lineWidth=2; g.stroke();
+  $("chartCap").textContent= stallRH===null ? "At "+f1(st.T)+" °C and "+st.z+" m the model keeps the bird running at every humidity up to 100%. The dot is the current setting."
+    : stallRH<=5 ? "At "+f1(st.T)+" °C the bird does not run at any humidity in this model."
+    : "At "+f1(st.T)+" °C and "+st.z+" m the bird stops once humidity reaches about "+stallRH+"%. The dot is the current setting.";
+}
+
+/* ---------- own places, notes, copy ---------- */
+$("teamNotes").value=store.notes;
+$("teamNotes").addEventListener("input",e=>{store.notes=e.target.value; save();});
+$("ownForm").addEventListener("submit",e=>{
+  e.preventDefault(); const name=$("ownName").value.trim(), msg=$("ownMsg"); msg.hidden=false;
+  if(!name){ msg.textContent="Give the place a name first."; $("ownName").focus(); return; }
+  store.custom.push({name,T:st.T,RH:st.RH,z:st.z,note:$("ownNote").value.trim()});
+  const ok=save(); $("ownName").value=""; $("ownNote").value="";
+  msg.textContent=ok?"Saved "+name+" at "+f1(st.T)+" °C, "+st.RH+"%, "+st.z+" m.":"Added "+name+" for this visit. This browser blocked saving, so it will not be here next time.";
+  selectPlace("c"+(store.custom.length-1));
+});
+$("btnCopy").addEventListener("click",()=>{
+  const rows=[["Place","Season","T air (C)","RH (%)","Elev (m)","T wb (C)","Depression (K)","T_H (C)","T_L (C)","dP (kPa)","Evap (g/h)","Period (s)","Dips/day","Carnot (%)","2nd-law eff (%)","S_gen (mJ/K)","Status"]];
+  const add=(n,s,T,RH,z)=>{ const m=model(T,RH,z); rows.push([n,s,T,RH,z,f1(m.Twb),f1(m.D),f1(m.TH),f1(m.TL),f2(m.dP/1000),f2(m.gph),isFinite(m.tau)?f1(m.tau):"",Math.round(m.perDay),f2(m.carnot*100),f1(m.etaII*100),f2(m.sgen*1000),m.status]); };
+  allPlaces().forEach(p=>{ if(p.seasons) Object.keys(p.seasons).forEach(k=>add(p.name,k,p.seasons[k][0],p.seasons[k][1],p.z)); else add(p.name,"",p.fixed[0],p.fixed[1],p.z); });
+  const txt=rows.map(r=>r.join("\t")).join("\n"), out=$("copyout"); out.hidden=false; out.value=txt;
+  const done=ok=>{ $("btnCopy").textContent=ok?"Copied. Paste into a spreadsheet":"Select the text below and copy it"; if(!ok){out.focus(); out.select();} };
+  try{ navigator.clipboard.writeText(txt).then(()=>done(true),()=>done(false)); }catch(e){ done(false); }
+});
+
+/* ---------- 3D scene ---------- */
+let setGround=()=>{}, applyClimateLook=()=>{};
+(function(){
+  const canvas=$("gl"), stage=$("stage");
+  if(!window.THREE){ return; }
+  let renderer;
+  try{ renderer=new THREE.WebGLRenderer({canvas,antialias:true}); }catch(e){ return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=0.72;
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.localClippingEnabled=true;
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(34,1,0.1,200); camera.position.set(4.4,2.2,17.2);
+  const controls=new THREE.OrbitControls(camera,canvas); controls.target.set(-0.4,-0.5,0); controls.enableDamping=true; controls.enablePan=false;
+  controls.minDistance=8; controls.maxDistance=34; controls.maxPolarAngle=Math.PI*0.52; controls.update();
+
+  // environment for reflections
+  (function(){
+    const s=new THREE.Scene(), geo=new THREE.SphereGeometry(50,32,16), pos=geo.attributes.position, col=[];
+    for(let i=0;i<pos.count;i++){ const t=Math.max(0,Math.min(1,(pos.getY(i)/50+0.15)/1.15)); col.push(0.30+0.55*t,0.29+0.63*t,0.27+0.78*t); }
+    geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+    s.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
+    const panel=(x,y,z,w,h,k)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(k,k,k),side:THREE.DoubleSide})); m.position.set(x,y,z); m.lookAt(0,0,0); s.add(m); };
+    panel(22,26,16,20,12,3.2); panel(-26,10,6,10,22,1.6); panel(0,30,-22,22,8,2); panel(-8,6,30,14,10,1.1);
+    const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(s,0.03).texture; pm.dispose();
+  })();
+
+  // sky
+  const skyC=document.createElement("canvas"); skyC.width=4; skyC.height=256; const skyT=new THREE.CanvasTexture(skyC); skyT.encoding=THREE.sRGBEncoding; scene.background=skyT;
+  const hemi=new THREE.HemisphereLight(0xffffff,0x8a7a66,0.55); scene.add(hemi);
+  const sun=new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(7,13,8); sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:1,far:40}); sun.shadow.bias=-0.0005; sun.shadow.radius=4; scene.add(sun);
+
+  // table
+  const TABLE=-4.75;
+  const wood=document.createElement("canvas"); wood.width=wood.height=512; (function(){ const g=wood.getContext("2d"); g.fillStyle="#e6e6e6"; g.fillRect(0,0,512,512);
+    for(let i=0;i<900;i++){ const y=Math.random()*512, a=0.03+Math.random()*0.07; g.fillStyle="rgba("+(Math.random()<.5?"0,0,0":"255,255,255")+","+a+")"; g.fillRect(Math.random()*512,y,60+Math.random()*300,1+Math.random()*2); }
+    for(let x=0;x<512;x+=128){ g.fillStyle="rgba(0,0,0,.25)"; g.fillRect(x,0,2,512); } })();
+  const woodT=new THREE.CanvasTexture(wood); woodT.wrapS=woodT.wrapT=THREE.RepeatWrapping; woodT.repeat.set(5,5); woodT.encoding=THREE.sRGBEncoding; woodT.anisotropy=8;
+  const tableMat=new THREE.MeshStandardMaterial({map:woodT,color:0x7a6248,roughness:0.55,metalness:0,envMapIntensity:0.5});
+  const table=new THREE.Mesh(new THREE.CircleGeometry(60,64),tableMat); table.rotation.x=-Math.PI/2; table.position.y=TABLE; table.receiveShadow=true; scene.add(table);
+  setGround=hex=>tableMat.color.set(hex);
+
+  // materials
+  const glass=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.03,metalness:0,transmission:0.9,transparent:true,depthWrite:false,envMapIntensity:1.9,clearcoat:1,clearcoatRoughness:0.03});
+  const clip=new THREE.Plane(new THREE.Vector3(0,-1,0),0);
+  const liquidCol=0x8c0a1f;
+  const liquid=new THREE.MeshStandardMaterial({color:liquidCol,roughness:0.15,metalness:0,emissive:0x1c0004,envMapIntensity:0.45});
+  const liquidClipped=liquid.clone(); liquidClipped.clippingPlanes=[clip]; liquidClipped.side=THREE.DoubleSide;
+  const feltC=document.createElement("canvas"); feltC.width=feltC.height=128; (function(){ const g=feltC.getContext("2d"), d=g.createImageData(128,128); for(let i=0;i<d.data.length;i+=4){ const v=110+Math.random()*145; d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=255; } g.putImageData(d,0,0); })();
+  const feltT=new THREE.CanvasTexture(feltC); feltT.wrapS=feltT.wrapT=THREE.RepeatWrapping; feltT.repeat.set(6,4);
+  const felt=new THREE.MeshStandardMaterial({color:0xb5202f,roughness:1,metalness:0,bumpMap:feltT,bumpScale:0.035,map:feltT,envMapIntensity:0.15});
+  const plastic=new THREE.MeshPhysicalMaterial({color:0x0d2c6e,roughness:0.32,metalness:0,clearcoat:0.5,clearcoatRoughness:0.25,envMapIntensity:0.55});
+  const metal=new THREE.MeshStandardMaterial({color:0xc9ccd1,roughness:0.25,metalness:1});
+  const shadowOn=m=>{m.castShadow=true; return m;};
+
+  // stand: two moulded legs with a cradle notch for the pivot pin, joined by low cross rods
+  (function(){
+    const b0=TABLE+0.02, sh=new THREE.Shape();
+    sh.moveTo(-1.25,b0); sh.lineTo(1.25,b0); sh.lineTo(1.25,b0+0.16); sh.quadraticCurveTo(0.3,b0+0.3,0.2,b0+1.4);
+    sh.lineTo(0.2,0.3); sh.lineTo(0.09,0.3); sh.lineTo(0,-0.05); sh.lineTo(-0.09,0.3); sh.lineTo(-0.2,0.3);
+    sh.lineTo(-0.2,b0+1.4); sh.quadraticCurveTo(-0.3,b0+0.3,-1.25,b0+0.16); sh.lineTo(-1.25,b0);
+    const lg=new THREE.ExtrudeGeometry(sh,{depth:0.14,bevelEnabled:true,bevelSize:0.025,bevelThickness:0.025,bevelSegments:3,curveSegments:18});
+    [-1.38,1.38].forEach(z=>{ const leg=shadowOn(new THREE.Mesh(lg,plastic)); leg.position.z=z-0.07; leg.receiveShadow=true; scene.add(leg); });
+    [-0.95,0.95].forEach(x=>{ const rod=shadowOn(new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.76,16),plastic)); rod.rotation.x=Math.PI/2; rod.position.set(x,b0+0.1,0); scene.add(rod); });
+  })();
+
+  // water glass with rim, thick base, water surface and a ripple ring
+  const GX=2.9, RIM=-1.0, WATER=-1.3;
+  const tumbler=new THREE.Mesh(new THREE.CylinderGeometry(0.88,0.76,RIM-TABLE,64,1,true),glass.clone()); tumbler.material.side=THREE.DoubleSide; tumbler.position.set(GX,(RIM+TABLE)/2,0); tumbler.renderOrder=3; scene.add(tumbler);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(0.88,0.028,12,64),glass); rim.rotation.x=Math.PI/2; rim.position.set(GX,RIM,0); rim.renderOrder=3; scene.add(rim);
+  const tumblerBase=new THREE.Mesh(new THREE.CylinderGeometry(0.775,0.76,0.3,64),glass); tumblerBase.position.set(GX,TABLE+0.15,0); tumblerBase.renderOrder=3; scene.add(tumblerBase);
+  const waterMat=new THREE.MeshPhysicalMaterial({color:0xbfe3f2,roughness:0.02,transmission:0.9,transparent:true,opacity:0.9,depthWrite:false,envMapIntensity:1.2});
+  const water=new THREE.Mesh(new THREE.CylinderGeometry(0.83,0.765,WATER-TABLE-0.3,64),waterMat); water.position.set(GX,(WATER+TABLE+0.3)/2,0); water.renderOrder=2; scene.add(water);
+  const waterTop=new THREE.Mesh(new THREE.CircleGeometry(0.83,64),new THREE.MeshPhysicalMaterial({color:0x9fd0e6,roughness:0,metalness:0,transparent:true,opacity:0.55,depthWrite:false,envMapIntensity:1.6})); waterTop.rotation.x=-Math.PI/2; waterTop.position.set(GX,WATER,0); waterTop.renderOrder=2; scene.add(waterTop);
+  const ripple=new THREE.Mesh(new THREE.RingGeometry(0.86,1,48),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false})); ripple.rotation.x=-Math.PI/2; ripple.position.set(GX,WATER+0.005,0); ripple.renderOrder=3; scene.add(ripple);
+  const shadowProxy=new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.76,RIM-TABLE,24),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false})); shadowProxy.position.copy(tumbler.position); shadowProxy.castShadow=true; scene.add(shadowProxy);
+
+  // instrument card on the bench showing the air conditions
+  const cardC=document.createElement("canvas"); cardC.width=512; cardC.height=320; const cardT=new THREE.CanvasTexture(cardC); cardT.encoding=THREE.sRGBEncoding; cardT.anisotropy=8;
+  const card=shadowOn(new THREE.Mesh(new THREE.BoxGeometry(2.6,1.62,0.06),new THREE.MeshStandardMaterial({map:cardT,roughness:0.6,envMapIntensity:0.4}))); card.position.set(-3.9,TABLE+0.86,-1.9); card.rotation.set(-0.12,0.42,0); scene.add(card);
+  function drawCard(){ const g=cardC.getContext("2d"); g.fillStyle="#f4f1ea"; g.fillRect(0,0,512,320); g.fillStyle="#17408f"; g.fillRect(0,0,512,54);
+    g.fillStyle="#fff"; g.font="600 30px 'Barlow Condensed',sans-serif"; g.textBaseline="middle"; g.fillText("AIR CONDITIONS",22,28);
+    const row=(y,l,v)=>{ g.fillStyle="#5b6876"; g.font="500 26px 'Barlow Condensed',sans-serif"; g.fillText(l,22,y); g.fillStyle="#16202a"; g.font="500 44px 'IBM Plex Mono',monospace"; g.textAlign="right"; g.fillText(v,490,y); g.textAlign="left"; };
+    row(104,"DRY BULB",st.T.toFixed(1)+" °C"); row(186,"HUMIDITY",st.RH+" %"); row(268,"WET BULB",M.Twb.toFixed(1)+" °C"); cardT.needsUpdate=true; }
+
+  // bird (pivot at origin)
+  const bird=new THREE.Group(); scene.add(bird);
+  const YB=-2.6, RB=1.15, YH=2.5, RH_=0.82, TUBE_BOT=-3.45, TUBE_TOP=YH-0.3;
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(RB,64,40),glass); bulb.position.y=YB; bulb.renderOrder=4; bird.add(bulb);
+  const glassIn=glass.clone(); glassIn.side=THREE.BackSide; glassIn.envMapIntensity=0.7;
+  const bulbIn=new THREE.Mesh(new THREE.SphereGeometry(RB-0.045,48,32),glassIn); bulbIn.position.y=YB; bulbIn.renderOrder=3; bird.add(bulbIn);
+  const neck=new THREE.Mesh(new THREE.LatheGeometry([[0.57,YB+1.0],[0.37,YB+1.1],[0.25,YB+1.21],[0.19,YB+1.36],[0.17,YB+1.55]].map(q=>new THREE.Vector2(q[0],q[1])),40),glass); neck.renderOrder=5; bird.add(neck);
+  const nub=new THREE.Mesh(new THREE.SphereGeometry(0.1,20,14),glass); nub.position.y=YB-RB-0.02; nub.scale.y=1.3; nub.renderOrder=5; bird.add(nub);
+  const tube=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,TUBE_TOP-TUBE_BOT,32,1,true),glass); tube.position.y=(TUBE_TOP+TUBE_BOT)/2; tube.renderOrder=5; bird.add(tube);
+  const tubeLip=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.02,8,24),glass); tubeLip.rotation.x=Math.PI/2; tubeLip.position.y=TUBE_BOT; tubeLip.renderOrder=5; bird.add(tubeLip);
+  const bulbShadow=new THREE.Mesh(new THREE.SphereGeometry(RB*0.9,16,12),shadowProxy.material); bulbShadow.position.y=YB; bulbShadow.castShadow=true; bird.add(bulbShadow);
+  const pool=new THREE.Mesh(new THREE.SphereGeometry(RB-0.07,48,32),liquidClipped); pool.position.y=YB; bird.add(pool);
+  const colGeo=new THREE.CylinderGeometry(0.115,0.115,1,20); colGeo.translate(0,0.5,0);
+  const column=new THREE.Mesh(colGeo,liquid); column.position.y=TUBE_BOT; bird.add(column);
+  const meniscus=new THREE.Mesh(new THREE.SphereGeometry(0.115,16,12),liquid); meniscus.scale.y=0.5; bird.add(meniscus);
+  const surface=new THREE.Mesh(new THREE.CircleGeometry(1,48),liquid); surface.rotation.x=-Math.PI/2; scene.add(surface);
+  // felt head with fuzz shells, tapered beak, top hat
+  const head=shadowOn(new THREE.Mesh(new THREE.SphereGeometry(RH_,48,32),felt)); head.position.y=YH; bird.add(head);
+  const fuzzC=document.createElement("canvas"); fuzzC.width=fuzzC.height=256; (function(){ const g=fuzzC.getContext("2d"); g.fillStyle="#000"; g.fillRect(0,0,256,256); g.fillStyle="#fff"; for(let i=0;i<5200;i++) g.fillRect(Math.random()*256,Math.random()*256,1,1+Math.random()*2); })();
+  const fuzzT=new THREE.CanvasTexture(fuzzC); fuzzT.wrapS=fuzzT.wrapT=THREE.RepeatWrapping; fuzzT.repeat.set(5,3);
+  const fuzz=new THREE.MeshStandardMaterial({color:0xb5202f,roughness:1,alphaMap:fuzzT,transparent:true,depthWrite:false,envMapIntensity:0.1});
+  [1.025,1.05,1.075].forEach((k,i)=>{ const sh=new THREE.Mesh(new THREE.SphereGeometry(RH_*k,40,28),fuzz); sh.position.y=YH; sh.rotation.y=i*1.3; sh.renderOrder=6; bird.add(sh); });
+  const beak=shadowOn(new THREE.Mesh(new THREE.LatheGeometry([[0.001,0.75],[0.05,0.72],[0.09,0.55],[0.16,0.05],[0.23,-0.45],[0.27,-0.75]].map(q=>new THREE.Vector2(q[0],q[1])),28),felt)); beak.rotation.z=-Math.PI/2; beak.position.set(RH_+0.5,YH-0.12,0); bird.add(beak);
+  const drop=new THREE.Mesh(new THREE.SphereGeometry(0.075,16,12),new THREE.MeshPhysicalMaterial({color:0xd8eef7,roughness:0,transmission:0.8,transparent:true,envMapIntensity:2})); drop.position.set(RH_+1.2,YH-0.24,0); drop.scale.setScalar(0.001); drop.renderOrder=7; bird.add(drop);
+  const HAT=YH+RH_-0.17, hatG=new THREE.Group(); hatG.position.y=HAT; bird.add(hatG);
+  hatG.add(shadowOn(new THREE.Mesh(new THREE.LatheGeometry([[0.001,0.86],[0.42,0.86],[0.455,0.83],[0.46,0.78],[0.47,0.4],[0.5,0.03],[0.5,0]].map(q=>new THREE.Vector2(q[0],q[1])),40),plastic)));
+  const brim=shadowOn(new THREE.Mesh(new THREE.CylinderGeometry(0.88,0.88,0.05,48),plastic)); brim.position.y=0.025; hatG.add(brim);
+  const brimEdge=new THREE.Mesh(new THREE.TorusGeometry(0.88,0.045,10,48),plastic); brimEdge.rotation.x=Math.PI/2; brimEdge.position.y=0.04; hatG.add(brimEdge);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(0.485,0.505,0.17,40,1,true),new THREE.MeshStandardMaterial({color:0xe2b021,roughness:0.5})); band.position.y=0.14; hatG.add(band);
+  const eyeW=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.15}), eyeB=new THREE.MeshStandardMaterial({color:0x0c0c0c,roughness:0.1});
+  [-1,1].forEach(sg=>{ const e=new THREE.Mesh(new THREE.SphereGeometry(0.18,24,18),eyeW); e.position.set(0.64,YH+0.26,0.42*sg); bird.add(e);
+    const pu=new THREE.Mesh(new THREE.SphereGeometry(0.09,16,12),eyeB); pu.position.set(0.78,YH+0.25,0.46*sg); bird.add(pu);
+    const gl=new THREE.Mesh(new THREE.SphereGeometry(0.025,8,6),eyeW); gl.position.set(0.86,YH+0.3,0.47*sg); bird.add(gl); });
+  // pivot hardware
+  const pin=shadowOn(new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,3.05,16),metal)); pin.rotation.x=Math.PI/2; bird.add(pin);
+  [-1.52,1.52].forEach(z=>{ const k=new THREE.Mesh(new THREE.SphereGeometry(0.08,12,10),metal); k.position.z=z; bird.add(k); });
+  const clamp=shadowOn(new THREE.Mesh(new THREE.CylinderGeometry(0.23,0.23,0.34,28),metal)); bird.add(clamp);
+  [-0.17,0.17].forEach(y=>{ const r=new THREE.Mesh(new THREE.TorusGeometry(0.23,0.025,8,28),metal); r.rotation.x=Math.PI/2; r.position.y=y; bird.add(r); });
+  // tail feathers
+  const tail=new THREE.Group(); tail.position.set(-RB*0.93,YB-0.1,0); bird.add(tail);
+  const plumeG=new THREE.ConeGeometry(0.17,1.35,14); plumeG.translate(0,0.675,0);
+  [[-0.55,0x1b4fa8,-0.16],[-0.25,0x2f86c9,0.1],[0.05,0xe2b021,0],[0.35,0x2f86c9,-0.1],[0.65,0x1b4fa8,0.16]].forEach(q=>{
+    const pl=shadowOn(new THREE.Mesh(plumeG,new THREE.MeshStandardMaterial({color:q[1],roughness:0.95}))); pl.scale.set(1,1,0.1); pl.rotation.set(q[2],0,Math.PI/2+q[0]); tail.add(pl); });
+
+  // vapour puffs
+  const NP=48, pg=new THREE.BufferGeometry(), pp=new Float32Array(NP*3).fill(999); pg.setAttribute("position",new THREE.BufferAttribute(pp,3));
+  const dot=document.createElement("canvas"); dot.width=dot.height=64; (function(){ const g=dot.getContext("2d"), r=g.createRadialGradient(32,32,0,32,32,32); r.addColorStop(0,"rgba(255,255,255,.9)"); r.addColorStop(1,"rgba(255,255,255,0)"); g.fillStyle=r; g.fillRect(0,0,64,64); })();
+  const puffs=new THREE.Points(pg,new THREE.PointsMaterial({map:new THREE.CanvasTexture(dot),size:0.55,transparent:true,opacity:0.3,depthWrite:false,sizeAttenuation:true})); puffs.frustumCulled=false; puffs.renderOrder=9; scene.add(puffs);
+  const life=new Float32Array(NP), vel=new Float32Array(NP*3);
+
+  const cDry=new THREE.Color(0xc23a45), cWet=new THREE.Color(0x8f1423), tmpC=new THREE.Color(), tmpC2=new THREE.Color();
+  applyClimateLook=function(){
+    const t=Math.max(0,Math.min(1,(st.T+5)/50)), hum=st.RH/100;
+    const g=skyC.getContext("2d"), gr=g.createLinearGradient(0,0,0,256);
+    tmpC.setHSL(0.58,0.62-0.45*hum,0.52+0.2*hum); tmpC2.setHSL(0.58-0.48*t,0.25+0.2*t*(1-hum),0.84);
+    gr.addColorStop(0,"#"+tmpC.getHexString()); gr.addColorStop(0.62,"#"+tmpC2.getHexString()); gr.addColorStop(1,"#"+tmpC2.clone().multiplyScalar(0.8).getHexString());
+    g.fillStyle=gr; g.fillRect(0,0,4,256); skyT.needsUpdate=true;
+    sun.intensity=1.5-0.7*hum; sun.color.setHSL(0.1,0.15+0.35*t,0.9); hemi.intensity=0.3+0.3*hum;
+    felt.color.copy(M.frozen?tmpC.set(0xd9c9cf):cWet); fuzz.color.copy(felt.color); drawCard();
+  };
+
+  // motion state
+  const rad=d=>d*Math.PI/180, STOP=rad(78), BACK=rad(-15);
+  let theta=rad(6), omega=0, fill=0.3, phase="rise", dips=0, simT=0, last=performance.now(), splashed=false, rippleT=9, dropT=0;
+  const v3=new THREE.Vector3();
+  function tick(now){
+    const dtR=Math.min(0.05,(now-last)/1000); last=now;
+    const dt=st.paused?0:dtR;
+    const speed=st.speed==="auto"?(isFinite(M.tau)?Math.max(1,M.tau/6):1):+st.speed;
+    let eq;
+    if(M.stalled){
+      const target=M.frozen?0.05:Math.max(0.05,Math.min(0.85,M.dP/DP_REQ*0.85));
+      fill+=(target-fill)*Math.min(1,dt*0.8); phase="rise"; eq=rad(4+34*Math.pow(fill,1.5));
+    }else if(phase==="rise"){
+      fill+=dt*speed/M.tau; simT+=dt*speed; eq=rad(4+34*Math.pow(Math.min(1,fill),1.5));
+      if(fill>=1){ fill=1; phase="dip"; }
+    }else{
+      eq=rad(125);
+      if(theta>=STOP-0.03){ if(!splashed){ splashed=true; rippleT=0; dropT=1; } fill-=dt/0.85; if(fill<=0.06){ fill=0.06; phase="rise"; dips++; splashed=false; } }
+    }
+    const w2=phase==="dip"?7:20, c=1.5;
+    for(let i=0;i<4;i++){ const h=dt/4; omega+=(-w2*(theta-eq)-c*omega)*h; theta+=omega*h;
+      if(theta>STOP){ theta=STOP; omega=0; } if(theta<BACK){ theta=BACK; omega=-omega*0.3; } }
+    bird.rotation.z=-theta;
+    // liquid
+    const yBot=YB-0.2, yTop=YH-0.35, top=yBot+fill*(yTop-yBot);
+    column.scale.y=Math.max(0.01,top-TUBE_BOT); meniscus.position.y=top;
+    rippleT+=dt; const rk=Math.min(1,rippleT/1.3); ripple.scale.setScalar(0.15+0.68*rk); ripple.material.opacity=rippleT<1.3?0.5*(1-rk):0;
+    dropT=Math.max(0,dropT-dt/5); drop.scale.setScalar(Math.max(0.001,Math.sqrt(dropT)));
+    const off=-0.12-0.38*fill, r=Math.sqrt(Math.max(0.01,(RB-0.07)*(RB-0.07)-off*off));
+    v3.set(0,YB,0).applyMatrix4(bird.matrixWorld.makeRotationZ(-theta));
+    clip.constant=v3.y+off; surface.position.set(v3.x,v3.y+off,v3.z); surface.scale.set(r,r,1);
+    // vapour
+    const active=M.stalled?(M.frozen?0:Math.round(Math.min(1,M.gph/2.5)*NP)):Math.max(3,Math.round(Math.min(1,M.gph/2.5)*NP));
+    v3.set(0,YH,0).applyMatrix4(bird.matrixWorld);
+    for(let i=0;i<NP;i++){
+      life[i]-=dt;
+      if(life[i]<=0){
+        if(i<active&&!st.paused){ life[i]=1.2+Math.random()*1.8; const a=Math.random()*6.283, e=Math.random()*1.2;
+          pp[i*3]=v3.x+Math.cos(a)*Math.cos(e)*RH_; pp[i*3+1]=v3.y+Math.sin(e)*RH_; pp[i*3+2]=v3.z+Math.sin(a)*Math.cos(e)*RH_;
+          vel[i*3]=(Math.random()-.5)*0.3; vel[i*3+1]=0.35+Math.random()*0.4; vel[i*3+2]=(Math.random()-.5)*0.3; }
+        else if(!st.paused){ pp[i*3+1]=999; }
+      }else{ pp[i*3]+=vel[i*3]*dt; pp[i*3+1]+=vel[i*3+1]*dt; pp[i*3+2]+=vel[i*3+2]*dt; }
+    }
+    pg.attributes.position.needsUpdate=true;
+    $("hudClock").textContent=dips+(dips===1?" dip":" dips")+" watched, "+(M.stalled?"bird at rest":"rise shown at "+(speed<10?speed.toFixed(1):Math.round(speed))+"× speed");
+    controls.update(); renderer.render(scene,camera);
+    requestAnimationFrame(tick);
+  }
+  function resize(){ const w=stage.clientWidth, h=stage.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.fov=w/h<0.8?46:34; camera.updateProjectionMatrix(); }
+  if(window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener("resize",resize);
+  resize(); requestAnimationFrame(tick);
+})();
+
+/* ---------- playback controls ---------- */
+document.querySelectorAll(".seg button[data-speed]").forEach(b=>b.addEventListener("click",()=>{
+  st.speed=b.dataset.speed; document.querySelectorAll(".seg button[data-speed]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+}));
+$("btnPause").setAttribute("aria-pressed",String(st.paused)); $("btnPause").textContent=st.paused?"Play":"Pause";
+$("btnPause").addEventListener("click",()=>{ st.paused=!st.paused; $("btnPause").setAttribute("aria-pressed",String(st.paused)); $("btnPause").textContent=st.paused?"Play":"Pause"; });
+window.addEventListener("resize",drawChart);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",drawChart);
+new MutationObserver(drawChart).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+
+renderPlaces(); renderSeasons(); syncSliders(); refresh(); setGround(PLACES[0].ground);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(drawChart);
+</script>
+</body>
+</html>
